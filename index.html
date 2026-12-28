@@ -953,7 +953,8 @@ const BUCKET = 'dasha-assets';
 const ROW_ID = 'main';
 const MARK = '__SUPABASE_FILE__:';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-let busy = false, lastSnapshot = '', ready = false;
+window.__dashaBackupClient = sb;
+ let busy = false, lastSnapshot = '', ready = false;
 const localObject = () => {
   const out = {};
   for (let i=0;i<localStorage.length;i++) {
@@ -1099,5 +1100,6 @@ start().catch(e=>{
 })();
 </script>
 
+ <script src="backup.js"></script>
 </body>
 </html>
