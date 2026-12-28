@@ -953,7 +953,6 @@ const BUCKET = 'dasha-assets';
 const ROW_ID = 'main';
 const MARK = '__SUPABASE_FILE__:';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-window.__dashaBackupClient = sb;
  let busy = false, lastSnapshot = '', ready = false;
 const localObject = () => {
   const out = {};
