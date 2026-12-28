@@ -1,0 +1,21 @@
+{
+  "id": "/Dasha-Vanya/",
+  "name": "Для Даши ❤️",
+  "short_name": "Для Даши",
+  "description": "Наш маленький мир, наши воспоминания и любовь.",
+  "lang": "ru",
+  "start_url": "/Dasha-Vanya/",
+  "scope": "/Dasha-Vanya/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#100d20",
+  "theme_color": "#100d20",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
