@@ -156,6 +156,8 @@ body.heart .pill{pointer-events:none}
 <script>
 // ========== ЭТО МОЖНО МЕНЯТЬ ==========
 const TG="vanwwxz074";        // твой юзернейм в Telegram без @: тогда кнопки будут открывать чат с тобой
+const TG_DASHA="dshwwxz074";  // юзернейм Даши: сюда уходят сообщения с твоего телефона
+const myProfile=()=>{try{return localStorage.getItem('cfg_me')}catch(e){return null}},isHim=()=>myProfile()==='him';
 const BIRTHDAY="24.10.2007";  // день рождения Даши, например "14.05"
 const TOGETHER="02.04.2023";  // когда начали встречаться, например "03.09.2025"
 const TOGETHER_TIME="17:00";  // во сколько это случилось (по Москве)
@@ -394,9 +396,10 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,Math.max(
 /* ---------- приветствие по времени ---------- */
 let wasToday=null,showDays=false,lucky='';
 function write(el,text,delay){el.textContent='';[...text].forEach((c,i)=>{const s=document.createElement('span');s.textContent=c;s.style.animationDelay=(delay+i*.05)+'s';el.appendChild(s)})}
-function setTitle(){const P=TIMES[per];write($('hi'),ev.today?ev.hi:pick(P.hi),0);write($('name'),pick(WHO),.45);$('sub').textContent=ev.today?ev.sub:ourDay()||holiday()?.sub||pick(P.subs)}
+function setTitle(){const P=TIMES[per];const mine=isHim(),hers=mine&&ev.today&&(ev.n==='твоего дня рождения'?['Сегодня день рождения','Даши']:ev.n==='8 Марта'?['С 8 Марта','поздравь Дашу']:null),name=mine&&'Ваня';
+ write($('hi'),hers?hers[0]+',':ev.today?ev.hi:pick(P.hi),0);write($('name'),hers?hers[1]:mine?name:pick(WHO),.45);$('sub').textContent=ev.today?ev.sub:ourDay()||holiday()?.sub||pick(P.subs)}
 function tick(){const t=msk(),p=periodOf(t.h);const w=weatherNow();$('clock').textContent=`${CITY.name}, ${pad(t.h)}:${pad(t.m)}`+(w?`\n${w.temp}, ${w.text}`:'');ev=nextEvent();
- const n=days();$('count').textContent=showDays&&n!==null?`Мы вместе ${n} ${plural(n,'день','дня','дней')}`:ev.today?(ev.ny?'Новый год наступил':'Сегодня особенный день'):`До ${ev.n} ${left(ev.at-nowMs())}`;
+ const n=days();$('count').textContent=showDays&&n!==null?`Мы вместе ${n} ${plural(n,'день','дня','дней')}`:ev.today?(ev.ny?'Новый год наступил':'Сегодня особенный день'):`До ${isHim()&&ev.n==='твоего дня рождения'?'дня рождения Даши':ev.n} ${left(ev.at-nowMs())}`;
  if(p!==per||ev.today!==wasToday||dayNo()!==wasDay){const first=per==='';per=p;wasToday=ev.today;wasDay=dayNo();born=performance.now();setTitle();if(!first){morph(shape);if(started&&sound==='music')play()}}
  applyLook();renderUs();
  if(TOGETHER&&t.h===+TOGETHER_TIME.split(':')[0]&&t.m===+TOGETHER_TIME.split(':')[1]&&new Date(nowMs()+MSK).getUTCDate()===+TOGETHER.split('.')[0]&&usAt!==dayNo()){usAt=dayNo();toast(`${TOGETHER_TIME}. Ровно в это время всё и началось 🤍`,7000)}
@@ -410,8 +413,21 @@ function toast(t,ms=3600){const e=$('toast');e.textContent=t;e.classList.add('on
 function sheet(title,html,tall){clearTimeout(typeT);clearTimeout(rollT);clearInterval(gameT);$('content').innerHTML=`<h2>${title}</h2>${html}`;$('sheet').classList.toggle('tall',!!tall);$('sheet').scrollTop=0;$('toast').classList.remove('on');document.body.classList.add('open')}
 function closeSheet(){clearTimeout(typeT);clearTimeout(rollT);clearInterval(gameT);document.body.classList.remove('open');document.activeElement&&document.activeElement.blur();if(resized){resized=false;size();morph(shape)}}
 $('x').onclick=$('shade').onclick=closeSheet;
+/* ---------- профиль этого телефона: в облако и копию не попадает ---------- */
+function askProfile(then){
+ const done=who=>{try{localStorage.setItem('cfg_me',who)}catch(e){}closeSheet();per='';tick();morph(0);
+  toast(who==='him'?'Привет, Ваня. Сообщения уходят Даше 🤍':'Привет, Даша. Сообщения уходят Ване 🤍');then?.()};
+ sheet('Кто ты?',`<div class="note">От этого зависит, кому уходят сообщения с этого телефона</div><button class="main" id="p-her">Я Даша</button><br><button class="main" id="p-him">Я Ваня</button><div class="note">Ошиблись? Поменять можно в «Настройках»</div>`,true);
+ $('p-her').onclick=()=>done('dasha');
+ /* второе нажатие защищает от случайного выбора на телефоне Даши */
+ $('p-him').onclick=e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Точно Ваня? Нажми ещё раз';return}done('him')}}
+function writeNote(){sheet(isHim()?'Написать Даше':'Написать Ване',`<textarea id="n-t" maxlength="500" placeholder="Что хочешь сказать?"></textarea><button class="main" id="n-go">Отправить</button><div class="note">Откроется Telegram с готовым сообщением, останется нажать «Отправить»</div>`,true);
+ $('n-go').onclick=()=>{const v=$('n-t').value.trim();if(!v)return toast('Сначала напиши что-нибудь');send(v)}}
+
 async function send(text){
- if(TG){location.href=`https://t.me/${TG}?text=${encodeURIComponent(text)}`;return}
+ if(!myProfile()){askProfile(()=>send(text));return}
+ const to=isHim()?TG_DASHA:TG;
+ if(to){location.href=`https://t.me/${to}?text=${encodeURIComponent(text)}`;return}
  if(navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}}
  try{await navigator.clipboard.writeText(text);toast('Текст скопирован. Вставь его в наш чат')}catch(e){toast(`Напиши мне: «${text}»`,6000)}}
 
@@ -426,14 +442,14 @@ function letter(i){const l=LETTERS[i];if(l.lock&&nowMs()<l.lock){toast(l.wait||'
 const CROWN='<svg class="i" viewBox="0 0 24 24" style="width:66px;height:66px;stroke-width:1"><path d="M4 17L3 7l5.500 4L12 5l3.500 6L21 7l-1 10zM4.500 20h15"/></svg>';
 function card(){sheet('Карта дня',`<button id="card" aria-label="Перевернуть карту"><span><span class="face front">${CROWN}Нажми на карту</span><span class="face back">${DAILY[dayNo()%DAILY.length]}</span></span></button><div class="note">Новая карта появится в полночь по Москве</div>`);
  $('card').onclick=()=>{$('card').classList.add('flip');chime();buzz(20)}}
-function date(){sheet('Наше свидание','<div id="idea">Доверим выбор случаю?</div><button class="main" id="roll">Выбрать</button><br><button class="line" id="give" hidden>Отправить мне</button><div class="note">Что выпадет, то и устроим</div>');
+function date(){sheet('Наше свидание','<div id="idea">Доверим выбор случаю?</div><button class="main" id="roll">Выбрать</button><br><button class="line" id="give" hidden>'+(isHim()?'Отправить ей':'Отправить мне')+'</button><div class="note">Что выпадет, то и устроим</div>');
  let chosen='';$('roll').onclick=()=>{clearTimeout(rollT);let n=0;const total=15+(R()*6|0);$('give').hidden=true;const step=()=>{let x;do x=pick(DATES);while(x===chosen);chosen=x;$('idea').textContent=x;note(600+n*25,0,.09,.04,'triangle');if(++n<total)rollT=setTimeout(step,55+n*n*.8);else{chime();buzz(40);$('give').hidden=false;$('roll').textContent='Выбрать другое'}};step()};
  $('give').onclick=()=>send(`Выбираю свидание: ${chosen} 🤍`)}
 let wishText='',wishBack;
 function wish(){sheet('Фонарик желаний','<input id="wish" maxlength="44" placeholder="Напиши желание" autocomplete="off" enterkeyhint="send"><button class="main" id="fly">Отпустить в небо</button><div class="note">Это желание улетит в небо и останется только в этой анимации. Для списка желаний открой «Вишлист».</div>',true);
  const go=()=>{const v=$('wish').value.trim();if(!v){toast('Сначала напиши желание');return}closeSheet();lanterns.push({t0:performance.now(),text:v});chime();note(392,.3,3,.05);wishText=v;$('miss').textContent='Рассказать желание';clearTimeout(wishBack);wishBack=setTimeout(()=>{wishText='';$('miss').textContent='Я скучаю'},25000)};
  $('fly').onclick=go;$('wish').onkeydown=e=>{if(e.key==='Enter')go()}}
-$('miss').onclick=()=>{audio();begin();buzz(25);chime();send(wishText?`Я загадала: ${wishText} 🤍`:'Скучаю по тебе 🤍')};
+$('miss').onclick=()=>{audio();begin();buzz(25);chime();send(wishText?`Я ${isHim()?'загадал':'загадала'}: ${wishText} 🤍`:'Скучаю по тебе 🤍')};
 const SOUNDS={music:'Мелодия',sea:'Море',rain:'Дождь',fire:'Камин',off:'Тишина'};
 function setSound(k){sound=k;started=true;muted=false;audio();if(master)master.gain.value=1;speaker();play()}
 function sounds(){sheet('Звуки',Object.entries(SOUNDS).map(([k,v])=>`<button class="row" data-s="${k}"><span>${v}</span><small>${k===sound&&started&&!muted?(k==='off'?'выбрано':'играет'):''}</small></button>`).join('')+'<div class="note">Выключить через</div>'+[[0,'не выключать'],[15,'15 минут'],[30,'30 минут']].map(([m,v])=>`<button class="line ${m===sleepMin?'on':''}" data-m="${m}">${v}</button>`).join(''));
@@ -478,7 +494,7 @@ function wishlist(){
  };
  $('wl-send').onclick=()=>{
   const a=readWishlist();if(!a.length){toast('Список пока пуст');return}
-  const msg='Мой вишлист 🤍\n'+a.map((x,i)=>`${i+1}. ${x.title} — ${x.priority}${x.note?' ('+x.note+')':''}`).join('\n');
+  const msg=(isHim()?'Наш вишлист 🤍\n':'Мой вишлист 🤍\n')+a.map((x,i)=>`${i+1}. ${x.title} — ${x.priority}${x.note?' ('+x.note+')':''}`).join('\n');
   send(msg);
  };
  render();
@@ -772,7 +788,7 @@ function us(){const s=together(),p=phaseAt(s.a-MSK);
   <div class="bar"><i id="us-bar"></i></div><div class="note" id="us-left"></div>
   <h3>Наши даты впереди</h3><div id="us-dates"></div><div class="past" id="us-past"></div>
   <div class="moonrow"><canvas id="us-moon" width="112" height="112"></canvas><span>Такой была луна в тот вечер:<br>${phaseName(p)}</span></div>
-  ${TG?`<button class="line" id="us-tell">Написать @${TG}</button>`:''}`,true);
+  ${TG?`<button class="line" id="us-tell">Написать @${isHim()?TG_DASHA:TG}</button>`:''}`,true);
  renderUs();drawMoon($('us-moon'),p);
  if(TG)$('us-tell').onclick=()=>send(`Смотрю на наш счётчик: мы вместе уже ${amount(together().days,'день','дня','дней')} 🤍`)}
 function renderUs(){if(!TOGETHER||!$('us-counter'))return;const s=together(),box=(v,a,b,c,show=v)=>`<div><b>${show}</b><small>${plural(v,a,b,c)}</small></div>`;
@@ -791,10 +807,10 @@ function renderUs(){if(!TOGETHER||!$('us-counter'))return;const s=together(),box
 
 /* ---------- сюрпризы: купоны и игра ---------- */
 function coupons(){const period=together().n,saved=store.get('dasha_coupons_v1',null),used=saved&&saved.p===period?saved.used:[];
- sheet('Купоны',`<div class="note">Нажми «Использовать», и мне напишется сообщение. Купоны обновятся ${dayText(addMonths(startWall(),period+1))} в ${TOGETHER_TIME}</div><div class="coupons">${COUPONS.map(([t,s],i)=>`<div class="coupon${used.includes(i)?' used':''}"><div><strong>${t}</strong><small>${s}</small></div><button class="line" data-c="${i}">${used.includes(i)?'Вернуть':'Использовать'}</button></div>`).join('')}</div>`,true);
+ sheet('Купоны',`<div class="note">Нажми «Использовать», и ${isHim()?'ей':'мне'} напишется сообщение. Купоны обновятся ${dayText(addMonths(startWall(),period+1))} в ${TOGETHER_TIME}</div><div class="coupons">${COUPONS.map(([t,s],i)=>`<div class="coupon${used.includes(i)?' used':''}"><div><strong>${t}</strong><small>${s}</small></div><button class="line" data-c="${i}">${used.includes(i)?'Вернуть':'Использовать'}</button></div>`).join('')}</div>`,true);
  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const i=+b.dataset.c,was=used.includes(i),y=$('sheet').scrollTop;
   store.set('dasha_coupons_v1',{p:period,used:was?used.filter(v=>v!==i):[...used,i]});coupons();$('sheet').scrollTop=y;
-  if(!was){chime();buzz(30);send(`Использую купон «${COUPONS[i][0]}» 🤍`)}})}
+  if(!was){chime();buzz(30);send(isHim()?`Купон «${COUPONS[i][0]}»: готов исполнить 🤍`:`Использую купон «${COUPONS[i][0]}» 🤍`)}})}
 const reasonText=i=>{const n=TOGETHER?together().days:0;return REASONS[i].replace('{дни}',amount(n,'день','дня','дней'))};
 const gotReasons=()=>store.get('dasha_reasons_v1',[]).filter(i=>i<REASONS.length);
 function game(){const got=gotReasons();let n=0;
@@ -807,8 +823,8 @@ function game(){const got=gotReasons();let n=0;
 function win(){clearInterval(gameT);const got=gotReasons(),fresh=REASONS.map((_,i)=>i).filter(i=>!got.includes(i)),i=fresh.length?pick(fresh):R()*REASONS.length|0;
  if(!got.includes(i)){got.push(i);store.set('dasha_reasons_v1',got)}const text=reasonText(i);
  $('field').innerHTML=`<div class="paper">${text}</div>`;$('g-score').textContent=`Открыто причин: ${got.length} из ${REASONS.length}`;
- $('g-after').innerHTML='<button class="line" id="g-again">Играть ещё</button><button class="line" id="g-send">Отправить мне</button>';
- $('g-again').onclick=game;$('g-send').onclick=()=>send(`Мне выпала причина: «${text}» 🤍`);chime();buzz(60)}
+ $('g-after').innerHTML='<button class="line" id="g-again">Играть ещё</button><button class="line" id="g-send">'+(isHim()?'Отправить ей':'Отправить мне')+'</button>';
+ $('g-again').onclick=game;$('g-send').onclick=()=>send(isHim()?`Вот почему я тебя люблю: «${text}» 🤍`:`Мне выпала причина: «${text}» 🤍`);chime();buzz(60)}
 function more(){const rows=[['coupons','Купоны','объятия, свидания, желания'],['game','Поймай сердечки',`причин: ${gotReasons().length} из ${REASONS.length}`],['backgrounds','Фоны',look==='photo'?'моё фото':THEMES[look].name],['us','Наша история','счётчик и даты']];
  sheet('Сюрпризы',rows.map(([k,t,s])=>`<button class="row" data-open="${k}"><span>${t}</span><small>${s}</small></button>`).join(''));
  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>OPEN[b.dataset.open]())}
@@ -828,6 +844,7 @@ cv.addEventListener('pointerdown',e=>{audio();begin();const x=e.clientX,y=e.clie
 addEventListener('resize',()=>{if(document.body.classList.contains('open')){resized=true;return}size();if(heartAt)wordHeart();morph(shape)});
 
 size();tick();setInterval(tick,1000);requestAnimationFrame(frame);
+setTimeout(()=>{if(!myProfile()&&!document.body.classList.contains('open'))askProfile()},1500);
 loadWeather();setInterval(loadWeather,6e4);addEventListener('online',loadWeather);document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();loadWeather()}});
 const go=()=>{ready=true;morph(0)};document.fonts?document.fonts.load('600 40px DashaSerif','ДАША').then(go,go):go();
 setTimeout(()=>{if(!document.body.classList.contains('open'))toast('Коснись неба, воды или нас двоих',3600)},2800);
@@ -948,7 +965,7 @@ body.heart #snd2{opacity:0;pointer-events:none}
 </script>
 <script>
 /* слова в большой надписи: принцесса 50%, остальные четыре слова по 12.5% */
-{SHAPES.splice(0,SHAPES.length,'МОЯ\nПРИНЦЕССА','ЛЮБЛЮ\nТЕБЯ','МОЯ\nПРИНЦЕССА','crown');const m=morph;morph=i=>{const k=i%SHAPES.length;if(k===0||k===2)SHAPES[k]=Math.random()<.5?'МОЯ\nПРИНЦЕССА':pick(['БЕГЕМОТИК','ДАША','АБОРИГЕН','ДУРЁШКА']);m(i)};morph(0)}
+{SHAPES.splice(0,SHAPES.length,'МОЯ\nПРИНЦЕССА','ЛЮБЛЮ\nТЕБЯ','МОЯ\nПРИНЦЕССА','crown');const m=morph;morph=i=>{const k=i%SHAPES.length;if(k===0||k===2)SHAPES[k]=isHim()?pick(['МОЯ\nДАША','ДАША','МУСЯ']):Math.random()<.5?'МОЯ\nПРИНЦЕССА':pick(['БЕГЕМОТИК','ДАША','АБОРИГЕН','ДУРЁШКА']);m(i)};morph(0)}
 </script>
 <style>
 .fh.bbl{top:-90px;padding:0;width:var(--s);height:var(--s)}
@@ -993,7 +1010,7 @@ game=function(){clearInterval(gameT);const got=gotReasons(),rec=store.get('dasha
     for(let i=0;i<6;i++){const u=document.createElement('u'),a=i/6*TAU;u.textContent=lv==='cute'&&!i?pick(CUTE):bit;h.append(u);u.animate([{transform:'none',opacity:1},{transform:`translate(${Math.cos(a)*55}px,${Math.sin(a)*55}px) scale(.6)`,opacity:0}],o)}
     setTimeout(()=>h.remove(),760);if(k==='🎁')setTimeout(bonus);
     if(n>best){best=n;rec[lv]=n;store.set('dasha_game_rec_v1',rec)}score();
-    if(n%10===0){const have=gotReasons(),fresh=REASONS.map((_,i)=>i).filter(i=>!have.includes(i));if(fresh.length){const i=pick(fresh);have.push(i);store.set('dasha_reasons_v1',have);const text=reasonText(i);$('g-why').innerHTML=`<p class="note">${text}</p><button class="line">Отправить мне</button>`;$('g-why').lastChild.onclick=()=>send(`Мне выпала причина: «${text}» 🤍`);chime()}}
+    if(n%10===0){const have=gotReasons(),fresh=REASONS.map((_,i)=>i).filter(i=>!have.includes(i));if(fresh.length){const i=pick(fresh);have.push(i);store.set('dasha_reasons_v1',have);const text=reasonText(i);$('g-why').innerHTML=`<p class="note">${text}</p><button class="line">${isHim()?'Отправить ей':'Отправить мне'}</button>`;$('g-why').lastChild.onclick=()=>send(isHim()?`Вот почему я тебя люблю: «${text}» 🤍`:`Мне выпала причина: «${text}» 🤍`);chime()}}
     if(n===999){clearInterval(gameT);field.innerHTML='<div class="paper">Ты поймала всё. И меня тоже 🤍</div>';chime()}};
    field.appendChild(h)};
   spawn();gameT=setInterval(spawn,every)}};
@@ -1134,6 +1151,7 @@ function hunt(){const s=state();
    field.append(m);setTimeout(()=>{if(!m.dataset.hit)m.remove()},1150)};
   step();gameT=setInterval(step,250)}}
 
+const before=OPEN.more;OPEN.more=()=>{before();const n=document.createElement('button');n.className='row';n.innerHTML=`<span>${isHim()?'Написать Даше':'Написать Ване'} ✉</span><small>в Telegram</small>`;n.onclick=writeNote;$('content').querySelector('h2').after(n)};
 const prev=OPEN.more;OPEN.more=()=>{prev();const b=document.createElement('button');b.className='row';b.innerHTML='<span>Муся 🐾</span><small>покормить и поиграть</small>';b.onclick=musya;$('content').querySelector('h2').after(b)};
 }
 </script>
@@ -1225,7 +1243,8 @@ function settings(){
  const when=t=>{const d=new Date(t+MSK);return`${dayText(t+MSK,1)}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`};
  const lastText=()=>{const t=+localStorage.getItem('cfg_last');return t?'Последняя копия: '+when(t):'Копий с этого телефона ещё не было'};
  const cloud={ok:'Облако подключено',off:'Нет связи с облаком: в копию попадёт то, что есть на этом телефоне'}[window.__dashaCloud]||'Облако подключается…';
- sheet('Настройки',`<h3>Резервная копия</h3><div class="note">Один файл со всем, что вы добавили: воспоминания с фото, письма в будущее, хотелки, купоны, причины, рекорды, фон и Муся</div><div class="note" id="cf-stat"></div><button class="main" id="cf-save" disabled>Готовлю копию…</button><button class="line" id="cf-down" disabled>Скачать файлом</button><div class="note">На iPhone нажми «Сохранить копию» и в меню выбери «Сохранить в Файлы»</div><div class="note" id="cf-last">${lastText()}</div><h3>Вернуть из копии</h3><button class="line" id="cf-pick">Выбрать файл копии</button><input type="file" id="cf-file" accept=".html,.json,text/html,application/json" hidden><div id="cf-found"></div><div class="note">${cloud}</div>`,true);
+ sheet('Настройки',`<h3>Профиль</h3><div class="note">${{him:'Это телефон Вани: сообщения уходят Даше',dasha:'Это телефон Даши: сообщения уходят Ване'}[myProfile()]||'Профиль ещё не выбран'}</div><button class="line" id="cf-who">Сменить профиль</button><h3>Резервная копия</h3><div class="note">Один файл со всем, что вы добавили: воспоминания с фото, письма в будущее, хотелки, купоны, причины, рекорды, фон и Муся</div><div class="note" id="cf-stat"></div><button class="main" id="cf-save" disabled>Готовлю копию…</button><button class="line" id="cf-down" disabled>Скачать файлом</button><div class="note">На iPhone нажми «Сохранить копию» и в меню выбери «Сохранить в Файлы»</div><div class="note" id="cf-last">${lastText()}</div><h3>Вернуть из копии</h3><button class="line" id="cf-pick">Выбрать файл копии</button><input type="file" id="cf-file" accept=".html,.json,text/html,application/json" hidden><div id="cf-found"></div><div class="note">${cloud}</div>`,true);
+ $('cf-who').onclick=()=>askProfile();
  const save=$('cf-save'),down=$('cf-down'),stat=$('cf-stat'),last=$('cf-last'),found=$('cf-found'),input=$('cf-file');
  let file=null;
  const saved=()=>{localStorage.setItem('cfg_last',Date.now());last.textContent=lastText();toast('Копия готова')};
